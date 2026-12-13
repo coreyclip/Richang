@@ -13,3 +13,6 @@ data/external/
 *.keystore
 .env
 .env.*
+
+# Personal content packs (built locally, never committed)
+packs/
