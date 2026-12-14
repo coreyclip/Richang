@@ -33,7 +33,7 @@ The report also lists built-in scene lines whose segmentation changes with the p
 
 ```bash
 npm run pack:build -- docs/examples/pack-example     # writes <dir>/dist/<id>.richang-pack.json
-npm run pack:anki -- --deck "中文::Class" --out packs/mine   # source words from a local Anki (AnkiConnect)
+npm run pack:anki -- --deck "中文::Class" --out packs/mine/words.json   # source words from a local Anki (AnkiConnect)
 ```
 
 ## Personal packs

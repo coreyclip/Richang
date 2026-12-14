@@ -24,7 +24,8 @@
     "data:dialogues": "node scripts/validate-dialogues.mjs",
     "ios:sync": "npm run build && cap sync ios",
     "test": "node --experimental-strip-types --test 'tests/**/*.test.ts' 'tests/**/*.test.mjs'",
-    "pack:build": "node --experimental-strip-types scripts/packs/build-pack.mjs"
+    "pack:build": "node --experimental-strip-types scripts/packs/build-pack.mjs",
+    "pack:anki": "node scripts/packs/from-anki.mjs"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "^7.0.1",
