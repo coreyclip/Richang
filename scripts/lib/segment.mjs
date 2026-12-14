@@ -5,17 +5,19 @@ import fs from 'node:fs';
 const isHan = (c) => /\p{Script=Han}/u.test(c);
 const MAX_LEN = 5;
 const raw = JSON.parse(fs.readFileSync('src/data/segment-splits.json', 'utf8'));
-const SPLITS = Object.entries(raw)
+/** Split table in segmentRanks' format, from a {group: parts} object. */
+export const buildSplits = (obj) => Object.entries(obj)
   .filter(([k, v]) => !k.startsWith('_') && Array.isArray(v))
   .map(([k, parts]) => [[...k], parts])
   .sort((a, b) => b[0].length - a[0].length);
+export const SPLITS = buildSplits(raw);
 
 /** Mots de la liste trouves (rangs, dans l'ordre) et nombre de caracteres chinois hors liste. */
-export function segmentRanks(zh, dict) {
+export function segmentRanks(zh, dict, splits = SPLITS) {
   const chars = [...zh]; const ranks = []; let unknown = 0; let i = 0;
   while (i < chars.length) {
     if (!isHan(chars[i])) { i++; continue; }
-    const ex = SPLITS.find(([key]) => key.every((c, k) => chars[i + k] === c));
+    const ex = splits.find(([key]) => key.every((c, k) => chars[i + k] === c));
     if (ex) {
       for (const part of ex[1]) {
         const text = part.startsWith('~') ? part.slice(1) : part;
