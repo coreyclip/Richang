@@ -6,6 +6,8 @@ import { startTutorial } from '../game/tutorial';
 import { DIFF_KEY, LANGS, SKILL_KEYS, useT } from '../i18n';
 import { clearHeld, exportState, importState, platformName } from '../platform/storage';
 import { validatePack } from '../data/packCore';
+import { markKnown } from '../core/known';
+import { TIER_LIMITS, WORDS } from '../data/words';
 import { PACK_STATUS, SITUATION_IDS, removeStoredPack, storePack } from '../data/packs';
 import { listChineseVoices, openTtsInstall, speak, ttsDescription, type TtsInfo, type VoiceOption } from '../platform/tts';
 import { PHOTO_CREDITS } from '../ui/backgrounds';
@@ -48,6 +50,16 @@ export function SettingsScreen({ state, update, onBack, toast, onMainMenu }: Pro
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
+  // Already-known words: every built-in word up to the chosen tier that is not in the deck yet.
+  const [knownTier, setKnownTier] = useState(2);
+  const [knownArmed, setKnownArmed] = useState(false);
+  const knownRanks = WORDS.filter((w) => w.tier <= knownTier && w.tier <= 6 && !state.unlocked.includes(w.rank)).map((w) => w.rank);
+  const markTier = () => {
+    if (!knownArmed) { setKnownArmed(true); return; }
+    update((st) => markKnown(st, knownRanks, Date.now()));
+    toast(t('knownAdded', { n: knownRanks.length }));
+    setKnownArmed(false);
+  };
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     update((st) => ({ ...st, settings: { ...st.settings, [key]: value } }));
   // Voix chinoises installees, pour choisir celle des hommes et celle des femmes.
@@ -127,6 +139,18 @@ export function SettingsScreen({ state, update, onBack, toast, onMainMenu }: Pro
           <Switch on={s.skills[k]} onChange={(v) => set('skills', { ...s.skills, [k]: v })} />
         </div>
       ))}
+
+      <div className="field">
+        <label>{t('knownTitle')}<span className="hint">{t('knownHint')}</span></label>
+        <div className="row">
+          <select value={knownTier} onChange={(e) => { setKnownTier(Number(e.target.value)); setKnownArmed(false); }}>
+            {TIER_LIMITS.slice(0, 6).map((l, i) => <option key={l} value={i + 1}>{t('knownUpTo', { n: l })}</option>)}
+          </select>
+          {knownRanks.length
+            ? <button type="button" className={`chip ${knownArmed ? 'on' : ''}`} onClick={markTier}>{t(knownArmed ? 'knownConfirm' : 'knownMark', { n: knownRanks.length })}</button>
+            : <span className="hint">{t('knownNone')}</span>}
+        </div>
+      </div>
 
       <SectionTitle zh="顯示">{t('display')}</SectionTitle>
       <div className="field"><label>{t('phonetic')}<span className="hint">{t('phoneticHint')}</span></label><Switch on={s.phonetic} onChange={(v) => set('phonetic', v)} /></div>

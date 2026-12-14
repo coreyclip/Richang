@@ -119,7 +119,7 @@ export default function App() {
   } else if (screen === 'learn') {
     content = <LearnScreen state={state} update={update} onBack={goHome} toast={setToast} />;
   } else if (screen === 'deck') {
-    content = <WordsScreen state={state} onBack={goHome} deckOnly />;
+    content = <WordsScreen state={state} update={update} toast={setToast} onBack={goHome} deckOnly />;
   } else if (screen === 'practice') {
     content = <PracticeScreen state={state} update={update} onBack={goHome} />;
   } else if (screen === 'settings' || screen === 'options') {
