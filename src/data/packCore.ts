@@ -1,0 +1,138 @@
+// Content packs: pure logic shared by the app and the Node pack builder.
+// Type-only imports, so `node --experimental-strip-types` can load this file directly.
+import type { Word } from '../core/types';
+import type { Scene } from '../game/types';
+
+export const PACK_RANK_BASE = 10_000_000;
+export const PACK_TIER = 8;
+export const PACK_THEME = 'pack';
+export const PACK_FORMAT = 'richang-pack';
+export const MAX_PACK_WORD_LEN = 5;
+const PACK_RANK_SPAN = 2_000_000_000;
+
+/** Stable id for a pack word: FNV-1a 32-bit over the UTF-8 bytes, offset past every built-in rank. */
+export function packRank(hanzi: string): number {
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(hanzi)) {
+    h ^= b;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return PACK_RANK_BASE + (h % PACK_RANK_SPAN);
+}
+
+export const isPackRank = (rank: number): boolean => rank >= PACK_RANK_BASE;
+
+/** Rank used for difficulty: a pack word counts as a mid-frequency word. */
+export const effectiveRank = (rank: number): number => (isPackRank(rank) ? 1000 : rank);
+
+export interface PackV1 {
+  format: 'richang-pack';
+  version: 1;
+  id: string;
+  name: string;
+  builtAt: string;
+  words: Word[];
+  focus: string[];
+  scenes: Record<string, Scene[]>;
+  splits?: Record<string, string[]>;
+  hanzi: Record<string, unknown>;
+}
+
+export type PackCheck = { ok: true; pack: PackV1 } | { ok: false; error: string };
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+export function validatePack(raw: unknown, situations: Set<string>): PackCheck {
+  const fail = (error: string): PackCheck => ({ ok: false, error });
+  if (!isObj(raw)) return fail('not a JSON object');
+  if (raw.format !== PACK_FORMAT) return fail(`format must be "${PACK_FORMAT}"`);
+  if (raw.version !== 1) return fail(`unsupported version ${String(raw.version)}`);
+  const id = raw.id;
+  if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) return fail('id must be lowercase letters, digits or "-"');
+  if (typeof raw.name !== 'string' || !raw.name) return fail('name missing');
+  if (!Array.isArray(raw.words)) return fail('words must be a list');
+  for (const w of raw.words as unknown[]) {
+    if (!isObj(w) || typeof w.hanzi !== 'string' || typeof w.pinyin !== 'string' || !Array.isArray(w.zhuyin) || typeof w.rank !== 'number')
+      return fail('a word is missing hanzi, pinyin, zhuyin or rank');
+    if ([...w.hanzi].length > MAX_PACK_WORD_LEN) return fail(`word ${w.hanzi} is longer than ${MAX_PACK_WORD_LEN} characters`);
+    if (w.rank !== packRank(w.hanzi)) return fail(`word ${w.hanzi} has the wrong rank`);
+  }
+  if (!Array.isArray(raw.focus) || !(raw.focus as unknown[]).every((f) => typeof f === 'string')) return fail('focus must be a list of words');
+  if (!isObj(raw.scenes)) return fail('scenes must be an object');
+  for (const [sit, list] of Object.entries(raw.scenes)) {
+    if (!situations.has(sit)) return fail(`unknown situation "${sit}"`);
+    if (!Array.isArray(list)) return fail(`scenes.${sit} must be a list`);
+    for (const s of list as unknown[]) {
+      if (!isObj(s) || typeof s.id !== 'string' || !Array.isArray(s.lines) || !Array.isArray(s.keywords))
+        return fail(`a scene in ${sit} is malformed`);
+      if (!s.id.startsWith(`${id}:`)) return fail(`scene id ${s.id} must start with "${id}:"`);
+      if (s.situation !== sit) return fail(`scene ${s.id} is filed under the wrong situation`);
+    }
+  }
+  if (raw.splits !== undefined && !isObj(raw.splits)) return fail('splits must be an object');
+  if (!isObj(raw.hanzi)) return fail('hanzi must be an object');
+  return { ok: true, pack: raw as unknown as PackV1 };
+}
+
+export interface MergeTargets {
+  words: Word[];
+  byRank: Map<number, Word>;
+  scenes: Record<string, Scene[]>;
+  splits: Record<string, unknown>;
+  charData: Map<string, unknown>;
+}
+
+/** Merge a validated pack into the live tables, in place. Built-in words always win. */
+export function mergePack(t: MergeTargets, pack: PackV1): { added: number; skipped: string[]; priority: number[] } {
+  const builtinByHanzi = new Map<string, number>();
+  for (const w of t.words) if (!builtinByHanzi.has(w.hanzi)) builtinByHanzi.set(w.hanzi, w.rank);
+  const skipped: string[] = [];
+  const priority: number[] = [];
+  let added = 0;
+  for (const raw of pack.words) {
+    if (builtinByHanzi.has(raw.hanzi) || t.byRank.has(raw.rank)) { skipped.push(raw.hanzi); continue; }
+    const w: Word = {
+      ...raw,
+      tier: PACK_TIER,
+      theme: PACK_THEME,
+      fr: raw.fr?.length ? raw.fr : (raw.en ?? []),
+    };
+    t.words.push(w);
+    t.byRank.set(w.rank, w);
+    builtinByHanzi.set(w.hanzi, w.rank);
+    priority.push(w.rank);
+    added++;
+  }
+  for (const f of pack.focus) {
+    const r = builtinByHanzi.get(f);
+    if (r !== undefined && !priority.includes(r)) priority.push(r);
+  }
+  for (const [sit, list] of Object.entries(pack.scenes)) {
+    (t.scenes[sit] ??= []).push(...list);
+  }
+  for (const [k, v] of Object.entries(pack.splits ?? {})) if (!(k in t.splits)) t.splits[k] = v;
+  for (const [ch, d] of Object.entries(pack.hanzi)) if (!t.charData.has(ch)) t.charData.set(ch, d);
+  return { added, skipped, priority };
+}
+
+/** Separate saved ranks the app knows now from ranks held for a pack that is not installed. */
+export function splitKnown(unlocked: number[], known: (r: number) => boolean): { known: number[]; held: number[] } {
+  const k: number[] = [];
+  const held: number[] = [];
+  for (const r of unlocked) (known(r) ? k : held).push(r);
+  return { known: k, held };
+}
+
+/** Put held ranks back when saving, keeping the order of `unlocked`. */
+export function withHeld(unlocked: number[], held: number[]): number[] {
+  const seen = new Set(unlocked);
+  return [...unlocked, ...held.filter((r) => !seen.has(r))];
+}
+
+/** Move priority ranks to the front, in priority order; the rest keep their order. */
+export function priorityOrder(ordered: Word[], priority: number[]): Word[] {
+  if (!priority.length) return ordered;
+  const pos = new Map(priority.map((r, i) => [r, i]));
+  const first = ordered.filter((w) => pos.has(w.rank)).sort((a, b) => pos.get(a.rank)! - pos.get(b.rank)!);
+  return [...first, ...ordered.filter((w) => !pos.has(w.rank))];
+}

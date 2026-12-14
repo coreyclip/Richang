@@ -22,7 +22,8 @@
     "android:open": "cap open android",
     "android:apk": "npm run build && cap sync android && node scripts/android-build.mjs",
     "data:dialogues": "node scripts/validate-dialogues.mjs",
-    "ios:sync": "npm run build && cap sync ios"
+    "ios:sync": "npm run build && cap sync ios",
+    "test": "node --experimental-strip-types --test 'tests/**/*.test.ts' 'tests/**/*.test.mjs'"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "^7.0.1",
