@@ -12,3 +12,10 @@ export const TIER_LIMITS = [100, 200, 400, 600, 1000, 2000, ...(WORDS.length > 2
 export function themeOf(w: Word): ThemeInfo {
   return THEME_BY_ID.get(w.theme) ?? { id: w.theme, label: w.theme, labelEn: w.theme, hue: 0 };
 }
+
+/** Add a theme at startup (content packs), before any screen reads THEMES. */
+export function addTheme(info: ThemeInfo): void {
+  if (THEME_BY_ID.has(info.id)) return;
+  THEMES.push(info);
+  THEME_BY_ID.set(info.id, info);
+}

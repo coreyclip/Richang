@@ -1,6 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App';
+import { initPacks } from './data/packs';
 import '@fontsource-variable/nunito';
 import './styles.css';
 import './components.css';
@@ -15,9 +15,12 @@ const root = createRoot(document.getElementById('root')!);
 if (import.meta.env.DEV && location.search.includes('gallery')) {
   import('./dev/Gallery').then(({ Gallery }) => root.render(<Gallery />));
 } else {
-  root.render(
-    <React.StrictMode>
-      <App />
-    </React.StrictMode>,
-  );
+  // The installed content pack is merged into the game data before App (and the tables it derives) loads.
+  initPacks()
+    .then(() => import('./App'))
+    .then(({ default: App }) => root.render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    ));
 }

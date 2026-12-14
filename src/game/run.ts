@@ -6,6 +6,7 @@ import { SKILLS, type AppState, type Difficulty, type Word } from '../core/types
 import { DIALOGUES, type Exchange, type Speech } from '../data/dialogues';
 import { SCENES } from '../data/scenes';
 import { WORDS } from '../data/words';
+import { effectiveRank } from '../data/packCore';
 import { buildDictionary, buildLinePool, segment } from './lines';
 import { generateMap, nodeById } from './map';
 import { dayRules, scenePenalty, type DayRules } from './progression';
@@ -195,7 +196,7 @@ function complexity(scene: Scene): number {
     for (const s of segmentsOf(l.zh)) {
       const n = [...s.text].filter(isHan).length;
       han += n;
-      if (s.rank !== null) ranks.push(s.rank); else unknown += n;
+      if (s.rank !== null) ranks.push(effectiveRank(s.rank)); else unknown += n;
     }
   }
   ranks.sort((a, b) => a - b);
@@ -207,8 +208,12 @@ let LEVELS: Map<string, number> | null = null;
 /** Niveau d'une scene, de 1 (simple) a 5 (riche) : quintiles de complexite sur tout le corpus. */
 export function sceneLevel(scene: Scene): number {
   if (!LEVELS) {
-    const all = Object.values(SCENES).flat().map((sc) => ({ id: sc.id, c: complexity(sc) })).sort((a, b) => a.c - b.c);
+    // Built-in scenes set the bands; pack scenes (ids "<pack>:...") are slotted in without moving them.
+    const scenes = Object.values(SCENES).flat();
+    const all = scenes.filter((sc) => !sc.id.includes(':')).map((sc) => ({ id: sc.id, c: complexity(sc) })).sort((a, b) => a.c - b.c);
     LEVELS = new Map(all.map((x, i) => [x.id, 1 + Math.floor((5 * i) / Math.max(1, all.length))]));
+    const cuts = [1, 2, 3, 4].map((k) => all[Math.floor((k * all.length) / 5)]?.c ?? Infinity);
+    for (const sc of scenes) if (sc.id.includes(':')) { const c = complexity(sc); LEVELS.set(sc.id, 1 + cuts.filter((x) => c >= x).length); }
   }
   return LEVELS.get(scene.id) ?? 3;
 }

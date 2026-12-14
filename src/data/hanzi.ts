@@ -12,12 +12,15 @@ const loaders: Record<number, () => Promise<{ default: Bundle }>> = {
   7: () => import('./generated/hanzi-t7.json'),
 };
 const cache = new Map<number, Promise<Bundle>>();
+/** Stroke data supplied by an installed content pack, checked before the built-in bundles. */
+export const PACK_CHARS: Map<string, unknown> = new Map();
 
 export function hasCharData(ch: string): boolean {
-  return ch in (index as Record<string, number>);
+  return PACK_CHARS.has(ch) || ch in (index as Record<string, number>);
 }
 
 export async function loadCharData(ch: string): Promise<unknown | null> {
+  if (PACK_CHARS.has(ch)) return PACK_CHARS.get(ch) ?? null;
   const t = (index as Record<string, number>)[ch];
   if (!t) return null;
   if (!cache.has(t)) cache.set(t, loaders[t]().then((m) => m.default));
