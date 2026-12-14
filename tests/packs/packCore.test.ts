@@ -75,3 +75,37 @@ test('effectiveRank', () => {
   assert.equal(effectiveRank(12), 12);
   assert.equal(effectiveRank(packRank('x')), 1000);
 });
+
+import { dropStale } from '../../src/data/packCore.ts';
+
+const enc = (hand: number[], segRank: number | null = 1) => ({
+  nodeId: 'n', type: 'normal', situation: 'office', index: 0, hand, pile: [2], replaysLeft: 2, correct: 0, wrong: 0,
+  lines: [{ speaker: 'enemy', segments: [{ text: '你好', rank: segRank }], blanks: [], filled: [], results: [] }],
+});
+const state = (over: Record<string, unknown> = {}) => ({
+  unlocked: [1, 2], drill: null,
+  run: { phase: 'battle', encounter: enc([1, 2]), reward: null },
+  ...over,
+}) as never;
+const known = (r: number) => r < 50;
+
+test('dropStale clears encounter with unknown hand rank', () => {
+  const s = dropStale(state({ run: { phase: 'battle', encounter: enc([1, 99]), reward: null } }), known) as any;
+  assert.equal(s.run.encounter, null);
+  assert.equal(s.run.phase, 'map');
+});
+
+test('dropStale keeps valid state untouched', () => {
+  const s = state({ drill: { situation: 'office', encounter: enc([1]), status: 'battle' } });
+  assert.deepEqual(dropStale(s, known), s);
+});
+
+test('drill with unknown segment rank is dropped', () => {
+  const s = dropStale(state({ drill: { situation: 'office', encounter: enc([1], 99), status: 'battle' } }), known) as any;
+  assert.equal(s.drill, null);
+});
+
+test('reward with unknown choice is dropped', () => {
+  const s = dropStale(state({ run: { phase: 'reward', encounter: null, reward: { choices: [1, 99] } } }), known) as any;
+  assert.equal(s.run.reward, null);
+});

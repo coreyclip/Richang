@@ -1,6 +1,6 @@
 // Content packs: pure logic shared by the app and the Node pack builder.
 // Type-only imports, so `node --experimental-strip-types` can load this file directly.
-import type { Word } from '../core/types';
+import type { AppState, Word } from '../core/types';
 import type { Scene } from '../game/types';
 
 export const PACK_RANK_BASE = 10_000_000;
@@ -135,4 +135,23 @@ export function priorityOrder(ordered: Word[], priority: number[]): Word[] {
   const pos = new Map(priority.map((r, i) => [r, i]));
   const first = ordered.filter((w) => pos.has(w.rank)).sort((a, b) => pos.get(a.rank)! - pos.get(b.rank)!);
   return [...first, ...ordered.filter((w) => !pos.has(w.rank))];
+}
+
+interface StaleEncounter { hand: number[]; pile: number[]; lines: { segments: { rank: number | null }[]; filled?: (number | null)[] }[] }
+const encounterKnown = (e: StaleEncounter, known: (r: number) => boolean): boolean =>
+  [...e.hand, ...e.pile].every(known)
+  && e.lines.every((l) => l.segments.every((s) => s.rank === null || known(s.rank)) && (l.filled ?? []).every((r) => r === null || known(r)));
+
+/** Drop saved encounters and rewards that reference a word the app no longer knows (its pack was removed). */
+export function dropStale<S extends AppState>(state: S, known: (r: number) => boolean): S {
+  let out = state;
+  const run = state.run;
+  if (run) {
+    let r = run;
+    if (r.encounter && !encounterKnown(r.encounter, known)) r = { ...r, encounter: null, ...(r.phase === 'battle' ? { phase: 'map' as const } : {}) };
+    if (r.reward && !r.reward.choices.every(known)) r = { ...r, reward: null, ...(r.phase === 'reward' ? { phase: 'map' as const } : {}) };
+    if (r !== run) out = { ...out, run: r };
+  }
+  if (state.drill?.encounter && !encounterKnown(state.drill.encounter, known)) out = { ...out, drill: null };
+  return out;
 }

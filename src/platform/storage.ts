@@ -4,6 +4,8 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import type { AppState } from '../core/types';
 import { DEFAULT_SETTINGS, emptyState } from '../core/types';
 import './native.d';
+import { dropStale, splitKnown, withHeld } from '../data/packCore';
+import { WORD_BY_RANK } from '../data/words';
 
 const KEY = 'richang-state-v1';
 const FILE = 'progress.json';
@@ -76,6 +78,18 @@ function migrateTutorial(raw: unknown): AppState['tutorial'] {
   return { step: t.step, encounter: enc };
 }
 
+/** Deck ranks from the save that no installed data knows (a removed content pack): kept on disk, hidden in play. */
+let held: number[] = [];
+const knownRank = (r: number): boolean => WORD_BY_RANK.has(r);
+
+/** Hide unknown ranks from a loaded state and drop encounters that reference them. */
+function adopt(state: AppState): AppState {
+  const split = splitKnown(state.unlocked, knownRank);
+  held = split.held;
+  return dropStale({ ...state, unlocked: split.known }, knownRank);
+}
+const forDisk = (state: AppState): AppState => (held.length ? { ...state, unlocked: withHeld(state.unlocked, held) } : state);
+
 export async function loadState(): Promise<AppState> {
   let json: string | null = null;
   try {
@@ -88,11 +102,11 @@ export async function loadState(): Promise<AppState> {
     } else json = localStorage.getItem(KEY);
   } catch (e) { console.warn('Lecture de la progression impossible', e); }
   if (!json) return emptyState();
-  try { return migrate(JSON.parse(json)); } catch { return emptyState(); }
+  try { return adopt(migrate(JSON.parse(json))); } catch { return emptyState(); }
 }
 
 export async function saveState(state: AppState): Promise<void> {
-  const json = JSON.stringify(state);
+  const json = JSON.stringify(forDisk(state));
   if (isElectron()) await window.richangNative!.writeState(json);
   else if (isNative()) await Filesystem.writeFile({ path: FILE, directory: saveDir(), data: json, encoding: Encoding.UTF8 });
   else localStorage.setItem(KEY, json);
@@ -102,7 +116,7 @@ export interface ExportResult { key: 'exported' | 'exportCancelled' | 'exportedT
 
 /** Exporte la progression ; renvoie une cle de message a traduire. */
 export async function exportState(state: AppState): Promise<ExportResult> {
-  const json = JSON.stringify(state, null, 1);
+  const json = JSON.stringify(forDisk(state), null, 1);
   const name = `richang-progression-${new Date().toISOString().slice(0, 10)}.json`;
   if (isElectron()) return { key: (await window.richangNative!.exportState(json)) ? 'exported' : 'exportCancelled' };
   if (isNative()) {
@@ -122,7 +136,7 @@ export async function exportState(state: AppState): Promise<ExportResult> {
 export async function importState(): Promise<AppState | null> {
   if (isElectron()) {
     const json = await window.richangNative!.importState();
-    return json ? migrate(JSON.parse(json)) : null;
+    return json ? adopt(migrate(JSON.parse(json))) : null;
   }
   return new Promise((resolve) => {
     const input = document.createElement('input');
@@ -131,7 +145,7 @@ export async function importState(): Promise<AppState | null> {
     input.onchange = async () => {
       const f = input.files?.[0];
       if (!f) return resolve(null);
-      try { resolve(migrate(JSON.parse(await f.text()))); } catch { resolve(null); }
+      try { resolve(adopt(migrate(JSON.parse(await f.text())))); } catch { resolve(null); }
     };
     input.oncancel = () => resolve(null);
     input.click();
