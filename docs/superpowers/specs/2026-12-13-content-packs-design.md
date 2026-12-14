@@ -1,6 +1,6 @@
 # Content packs: player-supplied words and scenes
 
-Status: draft for review, 2026-12-13
+Status: approved by Corey, 2026-12-13 (daily note)
 
 ## Intent
 
@@ -184,7 +184,7 @@ These live under `scripts/packs/`, reusing `scripts/lib/`.
 
 ### Linux
 
-The app already runs on Linux through Electron. A packaged Linux build (AppImage) is a separate small change and not part of this design.
+The app already runs on Linux through Electron. A packaged Linux build (AppImage) is in scope (Corey, 2026-12-13): add an AppImage target to the Electron packaging so the app installs on Linux like the other platforms.
 
 Pack scenes depend on text-to-speech. Whether Electron on Linux has a Chinese voice is unverified; if it has none, pack lines are silent.
 
@@ -192,6 +192,8 @@ Pack scenes depend on text-to-speech. Whether Electron on Linux has a Chinese vo
 
 - Approach B, runtime packs.
 - No live AI connection in the app. Scenes are generated offline.
+- Anki words are offered first as new cards (pack-first unlock order, default on) (2026-12-13).
+- Ship a Linux AppImage (2026-12-13).
 - First use: the player's own flashcard words and offline-written scenes, for testing locally. A pull request upstream may come later.
 
 ## Builder's calls (open to correction)
