@@ -5,6 +5,8 @@ import { endRun } from '../game/run';
 import { startTutorial } from '../game/tutorial';
 import { DIFF_KEY, LANGS, SKILL_KEYS, useT } from '../i18n';
 import { exportState, importState, platformName } from '../platform/storage';
+import { validatePack } from '../data/packCore';
+import { PACK_STATUS, SITUATION_IDS, removeStoredPack, storePack } from '../data/packs';
 import { listChineseVoices, openTtsInstall, speak, ttsDescription, type TtsInfo, type VoiceOption } from '../platform/tts';
 import { PHOTO_CREDITS } from '../ui/backgrounds';
 import { Icon, SectionTitle, Switch, TopBar } from '../ui/basics';
@@ -57,6 +59,24 @@ export function SettingsScreen({ state, update, onBack, toast, onMainMenu }: Pro
   };
 
   const learned = Object.keys(state.progress).length;
+  // Content pack: validated here, stored, then the app reloads so every table is rebuilt with it.
+  const addPack = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (!f) return;
+      let raw: unknown;
+      try { raw = JSON.parse(await f.text()); } catch { toast(t('packInvalid', { error: 'not JSON' })); return; }
+      const check = validatePack(raw, SITUATION_IDS());
+      if (!check.ok) { toast(t('packInvalid', { error: check.error })); return; }
+      try { await storePack(raw); location.reload(); } catch (e) { toast(t('packInvalid', { error: String(e) })); }
+    };
+    input.click();
+  };
+  const removePack = () => { removeStoredPack().then(() => location.reload()).catch((e) => toast(String(e))); };
+  const pack = PACK_STATUS.pack;
   const voiceText = voice.text ?? (voice.key === 'ttsAndroid' ? t('ttsAndroid', { lang: voice.lang ?? '' }) + (voice.mainland ? ` · ${t('ttsMainland')}` : '') : voice.key ? t(voice.key) : '…');
 
   return (
@@ -175,6 +195,16 @@ export function SettingsScreen({ state, update, onBack, toast, onMainMenu }: Pro
           <option value="female">{t('voiceWoman')}</option>
         </select>
       </div>
+
+      <SectionTitle zh="擴充">{t('packs')}</SectionTitle>
+      <div className="field">
+        <label>{pack ? pack.name : t('packNone')}<span className="hint">{pack ? `${t('packWords', { n: pack.words })} · ${t('packScenes', { n: pack.scenes })}` : ''}{PACK_STATUS.error ? ` ${t('packInvalid', { error: PACK_STATUS.error })}` : ''}</span></label>
+        <div className="row">
+          <button type="button" className="chip" onClick={addPack}>{t('packAdd')}</button>
+          {(pack || PACK_STATUS.error) && <button type="button" className="chip" onClick={removePack}>{t('packRemove')}</button>}
+        </div>
+      </div>
+      <div className="field"><label>{t('packFirst')}<span className="hint">{t('packFirstHint')}</span></label><Switch on={s.packFirst} onChange={(v) => set('packFirst', v)} /></div>
 
       <SectionTitle zh="資料">{t('data')}</SectionTitle>
       <div className="field">

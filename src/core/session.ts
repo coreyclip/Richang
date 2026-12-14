@@ -1,6 +1,8 @@
 import type { AppState, Settings, Skill, Word } from './types';
 import { SKILLS } from './types';
 import { dayKey, endOfDay } from './srs';
+import { priorityOrder } from '../data/packCore';
+import { PACK_STATUS } from '../data/packs';
 
 export type ItemKind = Skill | 'intro';
 export interface SessionItem { rank: number; kind: ItemKind; isNew: boolean }
@@ -34,7 +36,8 @@ export function countDue(words: Word[], state: AppState, now: number): number {
 /** Mots jamais introduits, dans l'ordre d'introduction. */
 export function newCandidates(words: Word[], state: AppState): Word[] {
   const all = [...words].sort((a, b) => a.rank - b.rank);
-  const ordered = state.settings.newOrder === 'theme' ? all : orderMixed(all);
+  const base = state.settings.newOrder === 'theme' ? all : orderMixed(all);
+  const ordered = state.settings.packFirst ? priorityOrder(base, PACK_STATUS.priority) : base;
   return ordered.filter((w) => !state.progress[w.rank]);
 }
 

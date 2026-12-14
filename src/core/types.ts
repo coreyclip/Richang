@@ -50,6 +50,8 @@ export type Lang = 'en' | 'fr';
 export type Difficulty = 'newcomer' | 'seasoned' | 'resident' | 'native';
 
 export interface Settings {
+  /** Offer content-pack words (and the pack's focus words) before the usual order. */
+  packFirst: boolean;
   language: Lang;
   difficulty: Difficulty;
   newPerDay: number;
@@ -108,6 +110,7 @@ export interface AppState {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  packFirst: true,
   language: 'en',
   difficulty: 'newcomer',
   newPerDay: 8,

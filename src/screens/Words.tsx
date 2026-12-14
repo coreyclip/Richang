@@ -25,7 +25,7 @@ export function WordsScreen({ state, onBack, deckOnly = false }: { state: AppSta
       <TopBar left={<button type="button" className="icon-btn" onClick={onBack} aria-label={t('back')}><Icon name="back" /></button>} title={deckOnly ? t('deck') : t('words')} zh={deckOnly ? '牌組' : '詞彙'} />
       <div className="chips">
         {TIER_LIMITS.map((l, i) => (
-          <button type="button" key={l} className={`chip ${tier === i + 1 ? 'on' : ''}`} onClick={() => setTier(i + 1)}>{i === 6 ? `${TIER_LIMITS[5]}+` : l}</button>
+          <button type="button" key={l} className={`chip ${tier === i + 1 ? 'on' : ''}`} onClick={() => setTier(i + 1)}>{i === 7 ? t('myWords') : i === 6 ? `${TIER_LIMITS[5]}+` : l}</button>
         ))}
       </div>
       <div className="chips">

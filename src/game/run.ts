@@ -6,7 +6,8 @@ import { SKILLS, type AppState, type Difficulty, type Word } from '../core/types
 import { DIALOGUES, type Exchange, type Speech } from '../data/dialogues';
 import { SCENES } from '../data/scenes';
 import { WORDS } from '../data/words';
-import { effectiveRank } from '../data/packCore';
+import { effectiveRank, priorityOrder } from '../data/packCore';
+import { PACK_STATUS } from '../data/packs';
 import { buildDictionary, buildLinePool, segment } from './lines';
 import { generateMap, nodeById } from './map';
 import { dayRules, scenePenalty, type DayRules } from './progression';
@@ -80,7 +81,8 @@ const MIXED = orderMixed(BY_RANK); // ordre fixe : les themes alternent dans cha
 /** Prochaines cartes a debloquer (ordre de frequence, themes alternes dans un palier). */
 export function nextUnlockables(state: AppState, n: number, exclude: number[] = []): Word[] {
   const taken = new Set([...state.unlocked, ...exclude]);
-  const ordered = state.settings.newOrder === 'theme' ? BY_RANK : MIXED;
+  const base = state.settings.newOrder === 'theme' ? BY_RANK : MIXED;
+  const ordered = state.settings.packFirst ? priorityOrder(base, PACK_STATUS.priority) : base;
   return ordered.filter((w) => !taken.has(w.rank)).slice(0, n);
 }
 
