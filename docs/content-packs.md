@@ -11,6 +11,7 @@ my-pack/
 ├── pack.json        {"id": "my-pack", "name": "My words", "splits": {...optional}}
 ├── words.json       new words
 ├── focus.json       built-in words to offer early, e.g. ["會議"]
+├── known.json       optional: words the learner already knows, e.g. ["會議"] (written by pack:anki)
 └── scenes/          scene files, same format as data/scenes/*.json
 ```
 
@@ -44,5 +45,6 @@ Keep personal packs in `packs/`, which is gitignored. Packs built from your own 
 
 - Pack words appear under **My words** on the Words screen.
 - With **Pack words first** on (the default), pack words and focus words are offered before the usual frequency order.
+- If the pack has a `known` list, Settings shows **Words you know from Anki**: one button adds those words to the deck as already known (first review 1–4 weeks out). `pack:anki` fills it from notes with a card reviewed at an interval of 7+ days (`--known-days` to change). Headwords the builder cannot match to a word are listed in the build report.
 - A pack word counts as a mid-frequency word (rank 1000) when the game rates a scene's difficulty. Built-in scene levels never move.
 - Pack scenes have no recorded audio and use the system's text-to-speech voice.

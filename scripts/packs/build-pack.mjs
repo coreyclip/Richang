@@ -20,7 +20,7 @@ export function buildPack(dir, { baseWords = loadBaseWords(), situations = loadS
   if (!meta?.id || !meta?.name) throw new Error(`${dir}/pack.json needs "id" and "name"`);
   const srcWords = readJson(path.join(dir, 'words.json'), []);
   const focus = [...readJson(path.join(dir, 'focus.json'), [])];
-  const report = { skippedBuiltin: [], rejected: [], resegmented: [], lostKeywords: [], levelChanges: [], missingStrokes: [] };
+  const report = { skippedBuiltin: [], rejected: [], resegmented: [], lostKeywords: [], levelChanges: [], missingStrokes: [], knownUnresolved: [] };
 
   const baseDict = new Map(baseWords.map((w) => [w.hanzi, w.rank]));
   const words = [];
@@ -48,6 +48,10 @@ export function buildPack(dir, { baseWords = loadBaseWords(), situations = loadS
 
   const dict = new Map(baseDict);
   for (const w of words) dict.set(w.hanzi, w.rank);
+  // Words already known (from Anki): kept as headwords, resolved against built-in and pack words.
+  const knownSrc = readJson(path.join(dir, 'known.json'), null);
+  const known = [];
+  if (knownSrc) for (const h of new Set(knownSrc)) (dict.has(h) ? known : report.knownUnresolved).push(h);
   const packSplits = meta.splits ?? {};
   const splits = buildSplits({ ...readJson('src/data/segment-splits.json', {}), ...packSplits });
 
@@ -100,7 +104,7 @@ export function buildPack(dir, { baseWords = loadBaseWords(), situations = loadS
 
   const pack = {
     format: 'richang-pack', version: 1, id: meta.id, name: meta.name, builtAt: new Date().toISOString(),
-    words, focus, scenes, ...(Object.keys(packSplits).length ? { splits: packSplits } : {}), hanzi,
+    words, focus, ...(knownSrc ? { known } : {}), scenes, ...(Object.keys(packSplits).length ? { splits: packSplits } : {}), hanzi,
   };
   const v = validatePack(pack, situations);
   if (!v.ok) throw new Error(`built pack is invalid: ${v.error}`);

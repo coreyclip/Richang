@@ -33,6 +33,8 @@ export interface PackV1 {
   builtAt: string;
   words: Word[];
   focus: string[];
+  /** Headwords the learner already knows (e.g. reviewed in Anki); offered as one "mark known" action. */
+  known?: string[];
   scenes: Record<string, Scene[]>;
   splits?: Record<string, string[]>;
   hanzi: Record<string, unknown>;
@@ -64,6 +66,7 @@ export function validatePack(raw: unknown, situations: Set<string>): PackCheck {
       return fail(`word ${w.hanzi}: malformed example`);
   }
   if (!Array.isArray(raw.focus) || !(raw.focus as unknown[]).every((f) => typeof f === 'string')) return fail('focus must be a list of words');
+  if (raw.known !== undefined && !isStrList(raw.known)) return fail('known must be a list of words');
   if (!isObj(raw.scenes)) return fail('scenes must be an object');
   for (const [sit, list] of Object.entries(raw.scenes)) {
     if (!situations.has(sit)) return fail(`unknown situation "${sit}"`);
@@ -94,7 +97,7 @@ export interface MergeTargets {
 }
 
 /** Merge a validated pack into the live tables, in place. Built-in words always win. */
-export function mergePack(t: MergeTargets, pack: PackV1): { added: number; skipped: string[]; priority: number[] } {
+export function mergePack(t: MergeTargets, pack: PackV1): { added: number; skipped: string[]; priority: number[]; known: number[] } {
   const builtinByHanzi = new Map<string, number>();
   for (const w of t.words) if (!builtinByHanzi.has(w.hanzi)) builtinByHanzi.set(w.hanzi, w.rank);
   const skipped: string[] = [];
@@ -118,13 +121,18 @@ export function mergePack(t: MergeTargets, pack: PackV1): { added: number; skipp
     const r = builtinByHanzi.get(f);
     if (r !== undefined && !priority.includes(r)) priority.push(r);
   }
+  const known: number[] = [];
+  for (const h of pack.known ?? []) {
+    const r = builtinByHanzi.get(h);
+    if (r !== undefined && !known.includes(r)) known.push(r);
+  }
   for (const [sit, list] of Object.entries(pack.scenes)) {
     (t.scenes[sit] ??= []).push(...list);
   }
   // A pack split is the fix for a bad cut, so it overrides a built-in split (same rule as the builder).
   for (const [k, v] of Object.entries(pack.splits ?? {})) t.splits[k] = v;
   for (const [ch, d] of Object.entries(pack.hanzi)) if (!t.charData.has(ch)) t.charData.set(ch, d);
-  return { added, skipped, priority };
+  return { added, skipped, priority, known };
 }
 
 /** Separate saved ranks the app knows now from ranks held for a pack that is not installed. */

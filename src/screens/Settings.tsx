@@ -54,6 +54,14 @@ export function SettingsScreen({ state, update, onBack, toast, onMainMenu }: Pro
   const [knownTier, setKnownTier] = useState(2);
   const [knownArmed, setKnownArmed] = useState(false);
   const knownRanks = WORDS.filter((w) => w.tier <= knownTier && w.tier <= 6 && !state.unlocked.includes(w.rank)).map((w) => w.rank);
+  const [ankiArmed, setAnkiArmed] = useState(false);
+  const ankiKnown = PACK_STATUS.known.filter((r) => !state.unlocked.includes(r));
+  const markAnki = () => {
+    if (!ankiArmed) { setAnkiArmed(true); return; }
+    update((st) => markKnown(st, ankiKnown, Date.now()));
+    toast(t('knownAdded', { n: ankiKnown.length }));
+    setAnkiArmed(false);
+  };
   const markTier = () => {
     if (!knownArmed) { setKnownArmed(true); return; }
     update((st) => markKnown(st, knownRanks, Date.now()));
@@ -228,6 +236,14 @@ export function SettingsScreen({ state, update, onBack, toast, onMainMenu }: Pro
           {(pack || PACK_STATUS.error) && <button type="button" className="chip" onClick={removePack}>{t('packRemove')}</button>}
         </div>
       </div>
+      {PACK_STATUS.known.length > 0 && (
+        <div className="field">
+          <label>{t('ankiKnownTitle')}<span className="hint">{t('ankiKnownHint', { n: PACK_STATUS.known.length })}</span></label>
+          {ankiKnown.length
+            ? <button type="button" className={`chip ${ankiArmed ? 'on' : ''}`} onClick={markAnki}>{t(ankiArmed ? 'knownConfirm' : 'knownMark', { n: ankiKnown.length })}</button>
+            : <span className="hint">{t('knownNone')}</span>}
+        </div>
+      )}
       <div className="field"><label>{t('packFirst')}<span className="hint">{t('packFirstHint')}</span></label><Switch on={s.packFirst} onChange={(v) => set('packFirst', v)} /></div>
 
       <SectionTitle zh="資料">{t('data')}</SectionTitle>

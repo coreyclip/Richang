@@ -11,9 +11,11 @@ export interface PackStatus {
   pack: { id: string; name: string; words: number; scenes: number } | null;
   error: string | null;
   priority: number[];
+  /** Ranks the pack says the learner already knows (from Anki). */
+  known: number[];
 }
 
-export const PACK_STATUS: PackStatus = { pack: null, error: null, priority: [] };
+export const PACK_STATUS: PackStatus = { pack: null, error: null, priority: [], known: [] };
 
 /** Set once App starts loading: a pack that arrives later (slow IndexedDB) is not merged into live tables. */
 let closed = false;
@@ -83,6 +85,7 @@ export async function initPacks(): Promise<PackStatus> {
       scenes: Object.values(pack.scenes).reduce((a, l) => a + l.length, 0),
     };
     PACK_STATUS.priority = res.priority;
+    PACK_STATUS.known = res.known;
   } catch (e) {
     PACK_STATUS.error = e instanceof Error ? e.message : String(e);
   }
