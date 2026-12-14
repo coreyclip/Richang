@@ -1,0 +1,16 @@
+{
+  "situation": "office",
+  "scenes": [
+    {
+      "id": "fridge-1",
+      "topic": "Cleaning out the office fridge",
+      "keywords": ["食材", "過期", "剩菜", "浪費"],
+      "lines": [
+        { "speaker": "enemy", "zh": "冰箱裡的食材過期了嗎？", "pinyin": "bīng xiāng lǐ de shí cái guò qí le ma", "en": "Have the ingredients in the fridge expired?", "fr": "Les ingrédients du frigo sont-ils périmés ?" },
+        { "speaker": "player", "zh": "對啊，剩菜也過期了。", "pinyin": "duì a, shèng cài yě guò qí le", "en": "Yes, and the leftovers have expired too.", "fr": "Oui, et les restes aussi sont périmés." },
+        { "speaker": "enemy", "zh": "太浪費了，下次少買一點。", "pinyin": "tài làng fèi le, xià cì shǎo mǎi yì diǎn", "en": "What a waste. Let's buy a bit less next time.", "fr": "Quel gâchis. Achetons un peu moins la prochaine fois." },
+        { "speaker": "player", "zh": "好，我開會以後去整理。", "pinyin": "hǎo, wǒ kāi huì yǐ hòu qù zhěng lǐ", "en": "OK, I'll sort it out after the meeting.", "fr": "D'accord, je range ça après la réunion." }
+      ]
+    }
+  ]
+}

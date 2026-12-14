@@ -1,0 +1,6 @@
+[
+  { "hanzi": "過期", "pinyin": "guò qí", "zhuyin": ["ㄍㄨㄛˋ", "ㄑㄧˊ"], "pos": "v.", "en": ["to expire, to be past its date"],
+    "example": { "zh": "牛奶過期了。", "pinyin": "niú nǎi guò qí le", "en": "The milk has expired." } },
+  { "hanzi": "剩菜", "pinyin": "shèng cài", "zhuyin": ["ㄕㄥˋ", "ㄘㄞˋ"], "pos": "n.", "en": ["leftovers"] },
+  { "hanzi": "食材", "pinyin": "shí cái", "zhuyin": ["ㄕˊ", "ㄘㄞˊ"], "pos": "n.", "en": ["ingredients"] }
+]

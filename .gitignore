@@ -15,4 +15,7 @@ data/external/
 .env.*
 
 # Personal content packs (built locally, never committed)
-packs/
+/packs/
+
+# Built example pack
+docs/examples/pack-example/dist/
