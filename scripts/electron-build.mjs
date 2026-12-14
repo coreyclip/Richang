@@ -13,5 +13,7 @@ const env = {
   ELECTRON_CACHE: process.env.ELECTRON_CACHE || path.join(cache, 'electron'),
 };
 const isWin = process.platform === 'win32';
-const r = spawnSync(isWin ? 'npx.cmd' : 'npx', ['electron-builder', '--win', ...process.argv.slice(2)], { stdio: 'inherit', env, shell: isWin });
+// Build for the platform we run on.
+const PLATFORM_FLAG = process.platform === 'linux' ? '--linux' : process.platform === 'darwin' ? '--mac' : '--win';
+const r = spawnSync(isWin ? 'npx.cmd' : 'npx', ['electron-builder', PLATFORM_FLAG, ...process.argv.slice(2)], { stdio: 'inherit', env, shell: isWin });
 process.exit(r.status ?? 1);

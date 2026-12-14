@@ -19,7 +19,7 @@ const saveDir = (): Directory => (Capacitor.getPlatform() === 'ios' ? Directory.
 export const isElectron = (): boolean => typeof window !== 'undefined' && !!window.richangNative;
 export const isNative = (): boolean => Capacitor.isNativePlatform();
 export const isIOS = (): boolean => Capacitor.getPlatform() === 'ios';
-export const platformName = (): string => (isElectron() ? 'Windows' : isIOS() ? 'iOS' : isNative() ? 'Android' : 'Web');
+export const platformName = (): string => (isElectron() ? (navigator.userAgent.includes('Linux') ? 'Linux' : 'Windows') : isIOS() ? 'iOS' : isNative() ? 'Android' : 'Web');
 
 export function migrate(raw: unknown): AppState {
   const base = emptyState();

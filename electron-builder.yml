@@ -12,6 +12,12 @@ win:
     - nsis
     - portable
   icon: build/icon.ico
+linux:
+  target:
+    - AppImage
+  icon: build/icon.png
+  category: Education
+  artifactName: "${productName}_v${version}_${arch}.${ext}"
 nsis:
   # Installeur : Richang_v<version>_Setup.exe (le portable garde le nom par defaut : Richang <version>.exe).
   artifactName: "${productName}_v${version}_Setup.${ext}"
