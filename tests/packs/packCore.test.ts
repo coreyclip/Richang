@@ -8,7 +8,7 @@ import {
 const word = (hanzi: string, rank: number) => ({
   rank, tier: 8, hanzi, pinyin: 'x', zhuyin: ['x'], pos: 'n.', fr: [], en: ['m'], theme: 'pack',
 });
-const scene = (id: string, situation = 'office') => ({ id, situation, lines: [], keywords: [] });
+const scene = (id: string, situation = 'office') => ({ id, situation, lines: [{ speaker: 'enemy', zh: '冰箱', pinyin: 'bīng xiāng', en: 'e', fr: 'f' }], keywords: [] });
 const pack = (over: Partial<PackV1> = {}): PackV1 => ({
   format: 'richang-pack', version: 1, id: 'demo', name: 'Demo', builtAt: '2026-12-14',
   words: [word('冰箱', packRank('冰箱'))], focus: [], scenes: { office: [scene('demo:1')] }, hanzi: { 冰: {} },
@@ -108,4 +108,45 @@ test('drill with unknown segment rank is dropped', () => {
 test('reward with unknown choice is dropped', () => {
   const s = dropStale(state({ run: { phase: 'reward', encounter: null, reward: { choices: [1, 99] } } }), known) as any;
   assert.equal(s.run.reward, null);
+});
+
+import { createHoldStore, withTimeout } from '../../src/data/packCore.ts';
+
+test('final: validatePack checks line, word and split shapes', () => {
+  const badLine = pack({ scenes: { office: [{ ...scene('demo:1'), lines: [{ speaker: 'enemy', zh: 5, pinyin: 'x', en: 'e', fr: 'f' }] }] } as never });
+  assert.equal(validatePack(badLine, SIT).ok, false);
+  const badKw = pack({ scenes: { office: [{ ...scene('demo:1'), keywords: ['x'] }] } as never });
+  assert.equal(validatePack(badKw, SIT).ok, false);
+  const badZhuyin = pack({ words: [{ ...word('冰箱', packRank('冰箱')), zhuyin: [1, 2] }] as never });
+  assert.equal(validatePack(badZhuyin, SIT).ok, false);
+  const badSplit = pack({ splits: { 最好看: '最' } as never });
+  assert.equal(validatePack(badSplit, SIT).ok, false);
+  const badEn = pack({ words: [{ ...word('冰箱', packRank('冰箱')), en: 'fridge' }] as never });
+  assert.equal(validatePack(badEn, SIT).ok, false);
+});
+
+test('final: pack splits override built-in splits at runtime', () => {
+  const t = targets();
+  t.splits['最好看'] = ['最好', '看'];
+  mergePack(t, pack({ splits: { 最好看: ['最', '好看'] } }));
+  assert.deepEqual(t.splits['最好看'], ['最', '好看']);
+});
+
+test('final: hold store forgets held ranks after clear (reset)', () => {
+  const h = createHoldStore();
+  assert.deepEqual(h.adopt([1, 99], (r) => r < 50), [1]);
+  assert.deepEqual(h.forDisk([1]), [1, 99]);
+  h.clear();
+  assert.deepEqual(h.forDisk([]), []);
+});
+
+test('final: withTimeout falls back when the promise never settles', async () => {
+  assert.equal(await withTimeout(new Promise(() => {}), 20, 'fallback'), 'fallback');
+  assert.equal(await withTimeout(Promise.resolve('v'), 1000, 'fallback'), 'v');
+  assert.equal(await withTimeout(Promise.reject(new Error('x')), 1000, 'fallback'), 'fallback');
+});
+
+test('final: dropStale tolerates legacy shapes', () => {
+  const s = state({ run: { phase: 'reward', encounter: { lines: [] }, reward: {} } });
+  assert.doesNotThrow(() => dropStale(s, known));
 });

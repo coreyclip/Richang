@@ -15,6 +15,10 @@ export interface PackStatus {
 
 export const PACK_STATUS: PackStatus = { pack: null, error: null, priority: [] };
 
+/** Set once App starts loading: a pack that arrives later (slow IndexedDB) is not merged into live tables. */
+let closed = false;
+export function closePacks(): void { closed = true; }
+
 const DB = 'richang-packs';
 const STORE = 'packs';
 const KEY = 'current';
@@ -64,6 +68,7 @@ export async function initPacks(): Promise<PackStatus> {
     if (typeof indexedDB === 'undefined') return PACK_STATUS;
     const raw = await getStoredPack();
     if (raw == null) return PACK_STATUS;
+    if (closed) { PACK_STATUS.error = 'pack storage was too slow to open; restart the app'; return PACK_STATUS; }
     const check = validatePack(raw, SITUATION_IDS());
     if (!check.ok) { PACK_STATUS.error = check.error; return PACK_STATUS; }
     const { pack } = check;

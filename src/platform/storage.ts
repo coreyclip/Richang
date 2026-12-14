@@ -4,7 +4,7 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import type { AppState } from '../core/types';
 import { DEFAULT_SETTINGS, emptyState } from '../core/types';
 import './native.d';
-import { dropStale, splitKnown, withHeld } from '../data/packCore';
+import { createHoldStore, dropStale } from '../data/packCore';
 import { WORD_BY_RANK } from '../data/words';
 
 const KEY = 'richang-state-v1';
@@ -79,16 +79,21 @@ function migrateTutorial(raw: unknown): AppState['tutorial'] {
 }
 
 /** Deck ranks from the save that no installed data knows (a removed content pack): kept on disk, hidden in play. */
-let held: number[] = [];
+const hold = createHoldStore();
 const knownRank = (r: number): boolean => WORD_BY_RANK.has(r);
+/** Forget held ranks (progress reset), so the next save does not write them back. */
+export const clearHeld = (): void => hold.clear();
 
-/** Hide unknown ranks from a loaded state and drop encounters that reference them. */
+/** Hide unknown ranks from a loaded state and drop encounters that reference them. Never loses the save. */
 function adopt(state: AppState): AppState {
-  const split = splitKnown(state.unlocked, knownRank);
-  held = split.held;
-  return dropStale({ ...state, unlocked: split.known }, knownRank);
+  try {
+    return dropStale({ ...state, unlocked: hold.adopt(state.unlocked, knownRank) }, knownRank);
+  } catch (e) {
+    console.warn('Content pack filtering skipped', e);
+    return state;
+  }
 }
-const forDisk = (state: AppState): AppState => (held.length ? { ...state, unlocked: withHeld(state.unlocked, held) } : state);
+const forDisk = (state: AppState): AppState => ({ ...state, unlocked: hold.forDisk(state.unlocked) });
 
 export async function loadState(): Promise<AppState> {
   let json: string | null = null;

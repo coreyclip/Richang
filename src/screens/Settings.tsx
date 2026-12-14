@@ -4,7 +4,7 @@ import { emptyState } from '../core/types';
 import { endRun } from '../game/run';
 import { startTutorial } from '../game/tutorial';
 import { DIFF_KEY, LANGS, SKILL_KEYS, useT } from '../i18n';
-import { exportState, importState, platformName } from '../platform/storage';
+import { clearHeld, exportState, importState, platformName } from '../platform/storage';
 import { validatePack } from '../data/packCore';
 import { PACK_STATUS, SITUATION_IDS, removeStoredPack, storePack } from '../data/packs';
 import { listChineseVoices, openTtsInstall, speak, ttsDescription, type TtsInfo, type VoiceOption } from '../platform/tts';
@@ -216,7 +216,7 @@ export function SettingsScreen({ state, update, onBack, toast, onMainMenu }: Pro
       </div>
       <div className="field">
         <label>{t('eraseAll')}</label>
-        <button type="button" className="chip" onClick={() => { if (confirm(t('confirmReset'))) { update((st) => ({ ...emptyState(), settings: st.settings })); toast(t('erased')); } }}>{t('reset')}</button>
+        <button type="button" className="chip" onClick={() => { if (confirm(t('confirmReset'))) { clearHeld(); update((st) => ({ ...emptyState(), settings: st.settings })); toast(t('erased')); } }}>{t('reset')}</button>
       </div>
       {/* Mentions legales en tete des credits : la licence (GPL-3.0-or-later, section 7(b) : « Rìcháng by Nextale
           Audio » garde dans toute version distribuee) demande que le jeu les affiche lui-meme. */}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { initPacks } from './data/packs';
+import { closePacks, initPacks, PACK_STATUS } from './data/packs';
+import { withTimeout } from './data/packCore';
 import '@fontsource-variable/nunito';
 import './styles.css';
 import './components.css';
@@ -16,8 +17,9 @@ if (import.meta.env.DEV && location.search.includes('gallery')) {
   import('./dev/Gallery').then(({ Gallery }) => root.render(<Gallery />));
 } else {
   // The installed content pack is merged into the game data before App (and the tables it derives) loads.
-  initPacks()
-    .then(() => import('./App'))
+  // A stuck IndexedDB must never keep the app from starting: give up on the pack after 3 s.
+  withTimeout(initPacks(), 3000, PACK_STATUS)
+    .then(() => { closePacks(); return import('./App'); })
     .then(({ default: App }) => root.render(
       <React.StrictMode>
         <App />

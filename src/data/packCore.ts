@@ -40,6 +40,7 @@ export interface PackV1 {
 
 export type PackCheck = { ok: true; pack: PackV1 } | { ok: false; error: string };
 
+const isStrList = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => typeof v === 'string');
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 export function validatePack(raw: unknown, situations: Set<string>): PackCheck {
@@ -56,6 +57,11 @@ export function validatePack(raw: unknown, situations: Set<string>): PackCheck {
       return fail('a word is missing hanzi, pinyin, zhuyin or rank');
     if ([...w.hanzi].length > MAX_PACK_WORD_LEN) return fail(`word ${w.hanzi} is longer than ${MAX_PACK_WORD_LEN} characters`);
     if (w.rank !== packRank(w.hanzi)) return fail(`word ${w.hanzi} has the wrong rank`);
+    if (!isStrList(w.zhuyin) || !isStrList(w.en) || !w.en.length) return fail(`word ${w.hanzi}: zhuyin and en must be lists of text`);
+    if (w.fr !== undefined && !isStrList(w.fr)) return fail(`word ${w.hanzi}: fr must be a list of text`);
+    if (w.pos !== undefined && typeof w.pos !== 'string') return fail(`word ${w.hanzi}: pos must be text`);
+    if (w.example !== undefined && (!isObj(w.example) || typeof w.example.zh !== 'string' || typeof w.example.pinyin !== 'string'))
+      return fail(`word ${w.hanzi}: malformed example`);
   }
   if (!Array.isArray(raw.focus) || !(raw.focus as unknown[]).every((f) => typeof f === 'string')) return fail('focus must be a list of words');
   if (!isObj(raw.scenes)) return fail('scenes must be an object');
@@ -67,9 +73,14 @@ export function validatePack(raw: unknown, situations: Set<string>): PackCheck {
         return fail(`a scene in ${sit} is malformed`);
       if (!s.id.startsWith(`${id}:`)) return fail(`scene id ${s.id} must start with "${id}:"`);
       if (s.situation !== sit) return fail(`scene ${s.id} is filed under the wrong situation`);
+      if (!s.lines.length || !(s.lines as unknown[]).every((l) => isObj(l) && (l.speaker === 'enemy' || l.speaker === 'player')
+        && ['zh', 'pinyin', 'en', 'fr'].every((k) => typeof l[k] === 'string')))
+        return fail(`scene ${s.id} has a malformed line`);
+      if (!(s.keywords as unknown[]).every((k) => typeof k === 'number')) return fail(`scene ${s.id}: keywords must be ranks`);
     }
   }
-  if (raw.splits !== undefined && !isObj(raw.splits)) return fail('splits must be an object');
+  if (raw.splits !== undefined && (!isObj(raw.splits) || !Object.values(raw.splits).every(isStrList)))
+    return fail('splits must map text to lists of text');
   if (!isObj(raw.hanzi)) return fail('hanzi must be an object');
   return { ok: true, pack: raw as unknown as PackV1 };
 }
@@ -110,7 +121,8 @@ export function mergePack(t: MergeTargets, pack: PackV1): { added: number; skipp
   for (const [sit, list] of Object.entries(pack.scenes)) {
     (t.scenes[sit] ??= []).push(...list);
   }
-  for (const [k, v] of Object.entries(pack.splits ?? {})) if (!(k in t.splits)) t.splits[k] = v;
+  // A pack split is the fix for a bad cut, so it overrides a built-in split (same rule as the builder).
+  for (const [k, v] of Object.entries(pack.splits ?? {})) t.splits[k] = v;
   for (const [ch, d] of Object.entries(pack.hanzi)) if (!t.charData.has(ch)) t.charData.set(ch, d);
   return { added, skipped, priority };
 }
@@ -138,9 +150,10 @@ export function priorityOrder(ordered: Word[], priority: number[]): Word[] {
 }
 
 interface StaleEncounter { hand: number[]; pile: number[]; lines: { segments: { rank: number | null }[]; filled?: (number | null)[] }[] }
+const arr = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
 const encounterKnown = (e: StaleEncounter, known: (r: number) => boolean): boolean =>
-  [...e.hand, ...e.pile].every(known)
-  && e.lines.every((l) => l.segments.every((s) => s.rank === null || known(s.rank)) && (l.filled ?? []).every((r) => r === null || known(r)));
+  [...arr(e.hand), ...arr(e.pile)].every(known)
+  && arr(e.lines).every((l) => arr(l?.segments).every((s) => s?.rank == null || known(s.rank)) && arr(l?.filled).every((r) => r == null || known(r)));
 
 /** Drop saved encounters and rewards that reference a word the app no longer knows (its pack was removed). */
 export function dropStale<S extends AppState>(state: S, known: (r: number) => boolean): S {
@@ -149,9 +162,31 @@ export function dropStale<S extends AppState>(state: S, known: (r: number) => bo
   if (run) {
     let r = run;
     if (r.encounter && !encounterKnown(r.encounter, known)) r = { ...r, encounter: null, ...(r.phase === 'battle' ? { phase: 'map' as const } : {}) };
-    if (r.reward && !r.reward.choices.every(known)) r = { ...r, reward: null, ...(r.phase === 'reward' ? { phase: 'map' as const } : {}) };
+    if (r.reward && !arr(r.reward.choices).every(known)) r = { ...r, reward: null, ...(r.phase === 'reward' ? { phase: 'map' as const } : {}) };
     if (r !== run) out = { ...out, run: r };
   }
   if (state.drill?.encounter && !encounterKnown(state.drill.encounter, known)) out = { ...out, drill: null };
   return out;
+}
+
+/** Ranks held for a removed pack: hidden in play, written back on save, forgotten on reset. */
+export function createHoldStore() {
+  let held: number[] = [];
+  return {
+    adopt(unlocked: number[], known: (r: number) => boolean): number[] {
+      const s = splitKnown(unlocked, known);
+      held = s.held;
+      return s.known;
+    },
+    forDisk: (unlocked: number[]): number[] => (held.length ? withHeld(unlocked, held) : unlocked),
+    clear(): void { held = []; },
+  };
+}
+
+/** Resolve with `fallback` if `p` rejects or takes longer than `ms`. */
+export function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    p.then((v) => { clearTimeout(timer); resolve(v); }, () => { clearTimeout(timer); resolve(fallback); });
+  });
 }
