@@ -41,7 +41,11 @@ export interface SkillState {
  * streak : traces complets du mot sans aucune erreur, d'affilee, tous modes confondus (le trace sur pointilles de
  * l'apprentissage ne compte pas) ; star : maitrise atteinte (MASTERY_STREAK d'affilee), etoile gardee ensuite.
  */
-export interface WordProgress { intro: number; skills: Record<Skill, SkillState>; streak?: number; star?: boolean }
+export interface WordProgress {
+  intro: number; skills: Record<Skill, SkillState>; streak?: number; star?: boolean;
+  /** Set when the word was marked as already known (timestamp), not traced. */
+  known?: number;
+}
 
 export type WordStatus = 'new' | 'learning' | 'review' | 'mastered';
 
